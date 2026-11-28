@@ -284,7 +284,6 @@ body{display:flex;flex-direction:column;overflow:hidden;}
 <script>
 const SB_URL='https://hotsttcrivqmyjpuvqto.supabase.co';
 const SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhvdHN0dGNyaXZxbXlqcHV2cXRvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc0MjkzNzUsImV4cCI6MjA5MzAwNTM3NX0.J3rDyXJrYNAJS-J5V6NlF_rtEtux_JYxoWpS640-vGw';
-const OR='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';
 const sb=supabase.createClient(SB_URL,SB_KEY);
 let user=null,notes=[],activeId=null,saveTimer=null,authMode='login',nbFilter='all',searchQ='';
 
@@ -559,58 +558,18 @@ await runAI(txt);
 async function ask(p){await runAI(p);}
 
 async function runAI(msg){
+// Ask Clara opens OpenRouter in a new tab with the current note as context.
+// There is no API key in this file and no in-app AI call — the key was removed
+// after being exposed in the public repo, so Clara now hands off to openrouter.ai.
 const btn=document.getElementById('aiSendBtn');
 btn.disabled=true;
 document.getElementById('aiStatus').textContent='Thinking...';
 addMsg('user',esc(msg));
-const tid='t'+Date.now();
-const tel=document.createElement('div');
-tel.className='ai-wrap';
-tel.id=tid;
-tel.innerHTML='<div class="ai-lbl">Clara AI</div><div class="ai-think"><span></span><span></span><span></span></div>';
-const feed=document.getElementById('aiFeed');
-feed.appendChild(tel);
-feed.scrollTop=99999;
-const note=notes.find(n=>n.id===activeId);
-const ctx=note?'Current note: "'+note.title+'" tag: '+note.tag+'\n\n'+strip(note.content||'').substring(0,2000):'No note is open.';
-const sys='You are Clara AI inside ClaraNotes. Be concise and helpful. '+ctx+' Format flashcards as Q: A: pairs. Format action items as numbered lists.';
-try{
-async function runAI(msg){
 const note=notes.find(n=>n.id===activeId);
 const ctx=note?'Note: "'+note.title+'"\n\n'+strip(note.content||'').substring(0,500):'';
 const fullMsg=ctx?msg+'\n\n[Context]\n'+ctx:msg;
-addMsg('user',esc(msg));
 addMsg('clara','Opening Clara AI chat with your note context...');
 window.open('https://openrouter.ai/chat?q='+encodeURIComponent(fullMsg),'_blank');
-document.getElementById('aiStatus').textContent='Ready';
-}
-
-method:'POST',
-headers:{
-'Content-Type':'application/json',
-'Authorization':'Bearer '+OR,
-'HTTP-Referer':'https://clara-notes.vercel.app',
-'X-Title':'ClaraNotes'
-},
-body:JSON.stringify({
-model:'mistralai/mistral-7b-instruct:free',
-
-messages:[
-{role:'system',content:sys},
-{role:'user',content:msg}
-]
-})
-});
-const data=await res.json();
-const el=document.getElementById(tid);
-if(el)el.remove();
-const reply=data&&data.choices&&data.choices[0]?data.choices[0].message.content:'No response. Try again.';
-addMsg('clara',reply.replace(/\n/g,'<br>'));
-}catch(e){
-const el=document.getElementById(tid);
-if(el)el.remove();
-addMsg('clara','Error: '+e.message);
-}
 btn.disabled=false;
 document.getElementById('aiStatus').textContent='Ready';
 }
